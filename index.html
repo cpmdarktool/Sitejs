@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Окна ассоциаций</title>
+<meta name="claude:search" content="Сайт на русском языке: вводите слово и получаете окна с ассоциациями. Нажатие на окно открывает объяснение, как это понятие связано с исходным словом. Словарь ассоциаций, карта понятий.">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600&family=Literata:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e8edf7;--card:#fff;--ink:#17204a;--muted:#56608a;--line:#17204a;--bar:#ffcf4a;--btn:#2b47c9;--on:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121833;--card:#1d2547;--ink:#eef1ff;--muted:#aab3da;--line:#8d99d6;--bar:#8a6a10;--btn:#8fa2ff;--on:#121833;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121833;--card:#1d2547;--ink:#eef1ff;--muted:#aab3da;--line:#8d99d6;--bar:#8a6a10;--btn:#8fa2ff;--on:#121833;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Literata,Georgia,serif}
+main{max-width:760px;margin:auto;padding:40px 16px}
+h1{font:600 clamp(1.5rem,6vw,2.4rem)/1.2 Unbounded,sans-serif;margin:0 0 20px}
+form{display:flex;gap:8px;flex-wrap:wrap}
+input{flex:1 1 200px;min-width:0;font:inherit;padding:12px 14px;border:2px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+button{font:600 1rem Literata,serif;cursor:pointer;color:var(--ink)}
+.go{background:var(--btn);color:var(--on);border:0;border-radius:6px;padding:12px 20px}
+button:disabled{opacity:.5;cursor:wait}
+:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
+#status{color:var(--muted);min-height:1.6em}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.win{background:var(--card);border:2px solid var(--line);border-radius:8px;padding:0;overflow:hidden;box-shadow:4px 4px 0 var(--line);overflow-wrap:anywhere}
+.win::before{content:"";display:block;height:16px;background:var(--bar);border-bottom:2px solid var(--line)}
+.win span{display:block;padding:22px 10px}
+dialog{width:min(520px,92vw);max-height:85vh;overflow:auto;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:20px}
+dialog::backdrop{background:#0008}
+dialog h2{font:600 1.3rem Unbounded,sans-serif;margin:0;overflow-wrap:anywhere}
+#text{white-space:pre-wrap}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.plain{background:none;border:2px solid var(--line);border-radius:6px;padding:10px 16px}
+</style>
+</head>
+<body>
+<main>
+<h1>Окна ассоциаций</h1>
+<form id="form">
+<input id="word" maxlength="60" placeholder="Например, справедливость" aria-label="Слово" autocomplete="off">
+<button class="go" id="go">Показать</button>
+</form>
+<p id="status" role="status">Введите слово, и вокруг него откроются ассоциации.</p>
+<div id="grid"></div>
+</main>
+<dialog id="dlg">
+<h2 id="title"></h2>
+<p id="text"></p>
+<div class="row">
+<button class="go" id="next">Искать ассоциации к этому слову</button>
+<button class="plain" id="close">Закрыть</button>
+</div>
+</dialog>
+<script>
+const $=id=>document.getElementById(id);
+let base="",picked="",current=0,busy=false;
+
+async function api(data){
+  const r=await fetch("/api",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+  if(r.status===429)throw new Error("Слишком много запросов. Подождите минуту.");
+  if(!r.ok)throw new Error("Не получилось получить ответ. Попробуйте ещё раз.");
+  return (await r.json()).result;
+}
+
+async function search(word){
+  if(!word||busy)return;
+  busy=true;$("go").disabled=true;$("grid").textContent="";
+  $("status").textContent="Подбираю ассоциации…";
+  try{
+    const list=await api({word});
+    base=word;
+    for(const item of list){
+      const b=document.createElement("button"),s=document.createElement("span");
+      b.className="win";s.textContent=item;b.append(s);
+      b.onclick=()=>define(item);
+      $("grid").append(b);
+    }
+    $("status").textContent="Ассоциации к слову «"+word+"». Нажмите на окно.";
+  }catch(e){$("status").textContent=e.message}
+  finally{busy=false;$("go").disabled=false}
+}
+
+async function define(item){
+  picked=item;
+  const mine=++current;
+  $("title").textContent=item;$("text").textContent="Думаю…";
+  $("dlg").showModal();
+  let out;
+  try{out=await api({word:base,item})}catch(e){out=e.message}
+  if(mine===current)$("text").textContent=out;
+}
+
+$("form").onsubmit=e=>{e.preventDefault();search($("word").value.trim())};
+$("close").onclick=()=>$("dlg").close();
+$("next").onclick=()=>{$("dlg").close();$("word").value=picked;search(picked)};
+</script>
+</body>
+</html>
