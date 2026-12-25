@@ -8,13 +8,12 @@ const SELF_URL = process.env.SELF_URL || "https://sitejs.onrender.com";
 let count = 0;
 setInterval(() => (count = 0), 60000);
 
-// 24/7 пинг
 setInterval(() => {
   fetch(`${SELF_URL.replace(/\/$/, "")}/health`).catch(() => {});
 }, 10 * 60 * 1000);
 
 async function ask(prompt) {
-  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", {
+  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
     method: "POST",
     headers: {
       "content-type": "application/json",
