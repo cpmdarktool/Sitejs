@@ -3,7 +3,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 
-const KEY = process.env.GEMINI_API_KEY || "AQ.Ab8RN6K01T0fbmUm-p7VDXrqjecysH3RaB8rrr6x4UPAgI9_vA";
+const KEY = process.env.GEMINI_API_KEY;
 const PAGE = path.join(__dirname, "index.html");
 const SELF_URL = process.env.SELF_URL || "https://sitejs.onrender.com";
 let count = 0;
@@ -15,20 +15,26 @@ setInterval(() => {
 }, 10 * 60 * 1000);
 
 async function ask(prompt) {
-  const r = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${KEY}`,
-    {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { maxOutputTokens: 1500 },
-      }),
-    }
-  );
+  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-goog-api-key": KEY,
+    },
+    body: JSON.stringify({
+      model: "gemini-4-hydrogen",
+      input: prompt,
+    }),
+  });
   if (!r.ok) throw new Error(r.status + " " + (await r.text()));
   const data = await r.json();
-  return data.candidates[0].content.parts[0].text;
+  return (
+    data.outputs?.[0]?.text ||
+    data.output_text ||
+    data.text ||
+    data.candidates?.[0]?.content?.parts?.[0]?.text ||
+    JSON.stringify(data)
+  );
 }
 
 http.createServer(async (req, res) => {
