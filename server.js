@@ -1,30 +1,34 @@
-// Node.js 18+. Ключ берётся из переменной окружения ANTHROPIC_API_KEY.
+// Node.js 18+. Ключ берётся из переменной окружения GEMINI_API_KEY.
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
 
-const KEY = process.env.ANTHROPIC_API_KEY;
+const KEY = process.env.GEMINI_API_KEY || "AQ.Ab8RN6K01T0fbmUm-p7VDXrqjecysH3RaB8rrr6x4UPAgI9_vA";
 const PAGE = path.join(__dirname, "index.html");
 const SELF_URL = process.env.SELF_URL || "https://sitejs.onrender.com";
 let count = 0;
 setInterval(() => (count = 0), 60000); // общий лимит: 30 запросов в минуту
 
-// ===== 24/7 механика (из Python-бота) =====
-// Каждые 10 минут стучимся на собственный публичный /health,
-// чтобы Render free-тариф не усыпил контейнер.
+// ===== 24/7 механика =====
 setInterval(() => {
   fetch(`${SELF_URL.replace(/\/$/, "")}/health`).catch(() => {});
 }, 10 * 60 * 1000);
 
 async function ask(prompt) {
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-api-key": KEY, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 1500, messages: [{ role: "user", content: prompt }] }),
-  });
+  const r = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${KEY}`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { maxOutputTokens: 1500 },
+      }),
+    }
+  );
   if (!r.ok) throw new Error(r.status + " " + (await r.text()));
   const data = await r.json();
-  return data.content.filter(b => b.type === "text").map(b => b.text).join("");
+  return data.candidates[0].content.parts[0].text;
 }
 
 http.createServer(async (req, res) => {
@@ -32,7 +36,6 @@ http.createServer(async (req, res) => {
     res.writeHead(code, { "content-type": type + "; charset=utf-8" });
     res.end(body);
   };
-  // ===== health-эндпоинт для пингера =====
   if (req.method === "GET" && req.url === "/health") return send(200, "OK", "text/plain");
   if (req.method === "GET" && req.url === "/") return send(200, fs.readFileSync(PAGE), "text/html");
   if (req.method !== "POST" || req.url !== "/api") return send(404, "{}");
