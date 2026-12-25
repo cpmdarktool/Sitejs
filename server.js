@@ -7,51 +7,34 @@ const KEY = process.env.GEMINI_API_KEY;
 const PAGE = path.join(__dirname, "index.html");
 const SELF_URL = process.env.SELF_URL || "https://sitejs.onrender.com";
 let count = 0;
-setInterval(() => (count = 0), 60000); // общий лимит: 30 запросов в минуту
+setInterval(() => (count = 0), 60000);
 
-// ===== 24/7 механика =====
+// 24/7 пинг
 setInterval(() => {
   fetch(`${SELF_URL.replace(/\/$/, "")}/health`).catch(() => {});
 }, 10 * 60 * 1000);
 
 async function ask(prompt) {
-  const body = JSON.stringify({
-    model: "gemini-3.8-flash",
-    input: prompt,
+  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-8b:generateContent", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-goog-api-key": KEY,
+    },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { maxOutputTokens: 1500 },
+    }),
+    signal: AbortSignal.timeout(15000),
   });
 
-  let lastErr;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-goog-api-key": KEY,
-      },
-      body,
-    });
-
-    if (r.ok) {
-      const data = await r.json();
-      return (
-        data.outputs?.[0]?.text ||
-        data.output_text ||
-        data.text ||
-        data.candidates?.[0]?.content?.parts?.[0]?.text ||
-        JSON.stringify(data)
-      );
-    }
-
+  if (!r.ok) {
     const txt = await r.text();
-    lastErr = new Error(r.status + " " + txt);
-
-    if (r.status === 503 || r.status === 429) {
-      await new Promise(res => setTimeout(res, 1500 * (attempt + 1)));
-      continue;
-    }
-    throw lastErr;
+    throw new Error(r.status + " " + txt);
   }
-  throw lastErr;
+
+  const data = await r.json();
+  return data.candidates?.[0]?.content?.parts?.[0]?.text || "";
 }
 
 http.createServer(async (req, res) => {
