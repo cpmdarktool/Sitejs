@@ -15,26 +15,44 @@ setInterval(() => {
 }, 10 * 60 * 1000);
 
 async function ask(prompt) {
-  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-goog-api-key": KEY,
-    },
-    body: JSON.stringify({
-      model: "gemini-4-hydrogen",
-      input: prompt,
-    }),
+  const body = JSON.stringify({
+    model: "gemini-2.0-flash",
+    input: prompt,
   });
-  if (!r.ok) throw new Error(r.status + " " + (await r.text()));
-  const data = await r.json();
-  return (
-    data.outputs?.[0]?.text ||
-    data.output_text ||
-    data.text ||
-    data.candidates?.[0]?.content?.parts?.[0]?.text ||
-    JSON.stringify(data)
-  );
+
+  let lastErr;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-goog-api-key": KEY,
+      },
+      body,
+    });
+
+    if (r.ok) {
+      const data = await r.json();
+      return (
+        data.outputs?.[0]?.text ||
+        data.output_text ||
+        data.text ||
+        data.candidates?.[0]?.content?.parts?.[0]?.text ||
+        JSON.stringify(data)
+      );
+    }
+
+    const txt = await r.text();
+    lastErr = new Error(r.status + " " + txt);
+
+    // повторяем только при перегрузке/временных сбоях
+    if (r.status === 503 || r.status === 429) {
+      await new Promise(res => setTimeout(res, 1500 * (attempt + 1)));
+      continue;
+    }
+    throw lastErr;
+  }
+  throw lastErr;
 }
 
 http.createServer(async (req, res) => {
