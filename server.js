@@ -1,4 +1,3 @@
-// Node.js 18+. Ключ берётся из переменной окружения GEMINI_API_KEY.
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
@@ -15,7 +14,7 @@ setInterval(() => {
 }, 10 * 60 * 1000);
 
 async function ask(prompt) {
-  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-8b:generateContent", {
+  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", {
     method: "POST",
     headers: {
       "content-type": "application/json",
