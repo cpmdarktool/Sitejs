@@ -5,7 +5,7 @@ const path = require("path");
 
 const KEY = process.env.ANTHROPIC_API_KEY;
 const PAGE = path.join(__dirname, "index.html");
-const SELF_URL = process.env.SELF_URL || "https://ваш-сайт.onrender.com";
+const SELF_URL = process.env.SELF_URL || "https://sitejs.onrender.com";
 let count = 0;
 setInterval(() => (count = 0), 60000); // общий лимит: 30 запросов в минуту
 
