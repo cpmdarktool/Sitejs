@@ -16,7 +16,7 @@ setInterval(() => {
 
 async function ask(prompt) {
   const body = JSON.stringify({
-    model: "gemini-2.0-flash",
+    model: "gemini-3.8-flash",
     input: prompt,
   });
 
@@ -45,7 +45,6 @@ async function ask(prompt) {
     const txt = await r.text();
     lastErr = new Error(r.status + " " + txt);
 
-    // повторяем только при перегрузке/временных сбоях
     if (r.status === 503 || r.status === 429) {
       await new Promise(res => setTimeout(res, 1500 * (attempt + 1)));
       continue;
