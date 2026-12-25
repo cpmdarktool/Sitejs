@@ -56,10 +56,24 @@ const $=id=>document.getElementById(id);
 let base="",picked="",current=0,busy=false;
 
 async function api(data){
-  const r=await fetch("/api",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
-  if(r.status===429)throw new Error("Слишком много запросов. Подождите минуту.");
-  if(!r.ok)throw new Error("Не получилось получить ответ. Попробуйте ещё раз.");
-  return (await r.json()).result;
+  const ctrl=new AbortController();
+  const t=setTimeout(()=>ctrl.abort(),20000);
+  try{
+    const r=await fetch("/api",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(data),
+      signal:ctrl.signal
+    });
+    if(r.status===429)throw new Error("Слишком много запросов. Подождите минуту.");
+    if(!r.ok)throw new Error("Не получилось получить ответ. Попробуйте ещё раз.");
+    return (await r.json()).result;
+  }catch(e){
+    if(e.name==="AbortError")throw new Error("Сервер не ответил вовремя. Попробуйте ещё раз.");
+    throw e;
+  }finally{
+    clearTimeout(t);
+  }
 }
 
 async function search(word){
